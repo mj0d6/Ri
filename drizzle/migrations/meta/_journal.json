@@ -1,0 +1,90 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1790383761186,
+      "tag": "0000_rifans_core_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1790384555237,
+      "tag": "0001_rifans_remaining_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1790384605809,
+      "tag": "0002_uploads_storage_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1790567939001,
+      "tag": "0003_otp_attempts_purpose",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1790568707831,
+      "tag": "0004_secure_auth_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1790568755016,
+      "tag": "0005_chat_admin_alias",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1790593147768,
+      "tag": "0006_add_request_result_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1790608569874,
+      "tag": "0007_document_lifecycle_invoices_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1790646169632,
+      "tag": "0008_notifications_rebuild",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1790658354347,
+      "tag": "0009_email_events_outbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1791914598009,
+      "tag": "0010_contract_signing_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1792135635227,
+      "tag": "0011_guest_waiver_requests",
+      "breakpoints": true
+    }
+  ]
+}
