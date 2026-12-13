@@ -1,65 +1,52 @@
 import { createFileRoute } from "@tanstack/react-router";
-import React, { useState } from "react";
-import { CheckCircle2, ShieldCheck, HeartHandshake, FileText, Send, Loader2 } from "lucide-react";
-import Logo from "@/components/rifans/Logo";
-import hero from "@/assets/images/health_waiver_banner_1789958305928.jpg";
-
-const banks = ["البنك الأهلي السعودي","مصرف الراجحي","بنك الرياض","البنك السعودي الأول","البنك السعودي الفرنسي","بنك البلاد","بنك الجزيرة","مصرف الإنماء","شركة تمويلية أخرى"];
-const types = ["تمويل شخصي","تمويل عقاري","تمويل تأجيري","أخرى"];
-const initial = {fullName:"",nationalId:"",phone:"",email:"",city:"",bank:"",financeType:"",amount:"",condition:"",notes:""};
-function WaiverLanding() {
-  const [form,setForm] = useState(initial);
-  const [consent,setConsent] = useState(false);
-  const [loading,setLoading] = useState(false);
-  const [status,setStatus] = useState("");
-  const [ref,setRef] = useState("");
-  const update = (key:keyof typeof initial, value:string) => setForm(p=>({...p,[key]:value}));
-  async function submit(e:React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setStatus("");
-    if (!/^1[0-9]{9}$/.test(form.nationalId)) {setStatus("يرجى إدخال رقم هوية صحيح من 10 أرقام.");return;}
-    if (!/^05[0-9]{8}$/.test(form.phone)) {setStatus("يرجى إدخال رقم جوال سعودي صحيح يبدأ بـ 05.");return;}
-    if (!consent) {setStatus("يجب الموافقة على معالجة البيانات لغرض مراجعة الطلب.");return;}
-    setLoading(true);
-    try {
-      const res = await fetch("/api/waiver", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form,consent:true})});
-      const result = await res.json().catch(()=>({}));
-      if(!res.ok || !result.reference) throw new Error(result.error || "تعذر استلام الطلب، يرجى المحاولة لاحقًا.");
-      setRef(result.reference);
-      setForm(initial);
-      setConsent(false);
-    } catch(err) {setStatus(err instanceof Error ? err.message : "تعذر إرسال الطلب.");}
-    finally {setLoading(false);}
-  }
-  const inputClass="mt-2 block w-full rounded-xl border border-[#ded8e1] bg-white px-4 py-3.5 text-base text-[#260c35] outline-none focus:border-[#b99845] focus:ring-2 focus:ring-[#b99845]/20";
-  const fields: {key:keyof typeof initial; label:string; required?:boolean; type?:string; placeholder?:string}[] = [
-    {key:"fullName",label:"الاسم الكامل",required:true,placeholder:"الاسم الرباعي"},
-    {key:"nationalId",label:"رقم الهوية الوطنية / الإقامة",required:true,placeholder:"10 أرقام"},
-    {key:"phone",label:"رقم الجوال",required:true,placeholder:"05xxxxxxxx"},
-    {key:"email",label:"البريد الإلكتروني (اختياري)",type:"email"},
-    {key:"city",label:"المدينة",required:true},
-    {key:"amount",label:"إجمالي المديونية التقريبي (ريال)",type:"number",placeholder:"0"},
-  ];
-  return <div dir="rtl" className="min-h-screen bg-[#fbf9f5] text-[#2a1038] font-['Tajawal']">
-    <header className="border-b border-[#e4d9be] bg-white"><div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-3"><Logo className="h-12 w-auto"/><span className="rounded-full border border-[#dfc98a] bg-[#fbf6e6] px-3 py-2 text-xs font-bold text-[#65501e]">خدمة طلب الإعفاء</span></div></header>
-    <main className="mx-auto max-w-5xl px-4 pb-16">
-      <div className="mx-auto mt-6 overflow-hidden rounded-2xl border border-[#e8e0d0] bg-white shadow-sm"><img src={hero} alt="طلب الإعفاء من الالتزامات التمويلية بسبب العجز الصحي" className="block w-full object-contain"/></div>
-      <section className="py-10 text-center"><div className="mb-4 inline-flex items-center gap-2 rounded-full bg-[#f1e9d8] px-4 py-2 text-sm font-bold text-[#836523]"><HeartHandshake size={18}/> مبادرة ريفانس المالية</div><h1 className="text-2xl font-black leading-relaxed sm:text-4xl">طلب الإعفاء من الالتزامات التمويلية</h1><p className="mx-auto mt-4 max-w-2xl text-sm leading-8 text-[#655c67] sm:text-base">إذا ترتب على عارض صحي أو عجز طبي عدم قدرتك على العمل وتعذر سداد التزاماتك التمويلية، يمكنك تقديم بياناتك لمراجعة الحالة والتواصل معك بشأن الإجراءات المناسبة. تقديم الطلب لا يعني ضمان الموافقة على الإعفاء.</p><div className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-[#785d21]"><ShieldCheck size={19}/> بدون تسجيل دخول أو إنشاء حساب</div></section>
-      <div className="mx-auto max-w-3xl rounded-3xl border border-[#e8dfd0] bg-white p-5 shadow-[0_18px_55px_rgba(37,7,56,.06)] sm:p-10">
-        {ref ? <div className="py-14 text-center"><CheckCircle2 className="mx-auto mb-5 text-green-700" size={56}/><h2 className="text-2xl font-black">تم استلام طلبك</h2><p className="mt-3">رقم المرجع: <strong dir="ltr">{ref}</strong></p><p className="mt-3 text-sm text-[#665b6c]">احتفظ برقم المرجع للمتابعة.</p><button className="mt-8 rounded-xl bg-[#290b38] px-6 py-3 font-bold text-white" onClick={()=>setRef("")}>إرسال طلب جديد</button></div>:
-        <><div className="mb-7 flex items-center gap-3 border-b border-[#eee8de] pb-5"><div className="rounded-xl bg-[#2c0c3c] p-3 text-[#e7c272]"><FileText size={24}/></div><div><h2 className="text-xl font-black">نموذج طلب الإعفاء</h2><p className="mt-1 text-sm text-[#786f79]">عبّئ بياناتك الأساسية لإرسال الطلب مباشرة.</p></div></div>
-        <form onSubmit={submit} className="space-y-6"><div className="grid grid-cols-1 gap-5 sm:grid-cols-2">{fields.map(field=><label key={field.key} className="block text-sm font-bold">{field.label} {field.required&&<span className="text-red-600">*</span>}<input className={inputClass} value={form[field.key]} onChange={e=>update(field.key,e.target.value)} required={field.required} type={field.type||"text"} min={field.key==="amount"?"0":undefined} inputMode={field.key==="nationalId"||field.key==="phone"?"numeric":undefined} placeholder={field.placeholder} maxLength={field.key==="nationalId"?10:field.key==="phone"?10:undefined}/></label>)}
-          <label className="block text-sm font-bold">الجهة التمويلية <span className="text-red-600">*</span><select className={inputClass} required value={form.bank} onChange={e=>update("bank",e.target.value)}><option value="">اختر الجهة</option>{banks.map(b=><option key={b}>{b}</option>)}</select></label>
-          <label className="block text-sm font-bold">نوع التمويل <span className="text-red-600">*</span><select className={inputClass} required value={form.financeType} onChange={e=>update("financeType",e.target.value)}><option value="">اختر نوع التمويل</option>{types.map(t=><option key={t}>{t}</option>)}</select></label></div>
-          <label className="block text-sm font-bold">وصف الحالة الصحية بصورة مختصرة <span className="text-red-600">*</span><textarea className={inputClass} required rows={3} maxLength={1000} value={form.condition} onChange={e=>update("condition",e.target.value)} placeholder="اذكر تأثير الحالة على القدرة على العمل دون إدخال تفاصيل طبية حساسة غير ضرورية"/></label>
-          <label className="block text-sm font-bold">ملاحظات إضافية (اختياري)<textarea className={inputClass} rows={2} maxLength={1000} value={form.notes} onChange={e=>update("notes",e.target.value)}/></label>
-          <p className="rounded-xl bg-[#f9f5ea] p-4 text-xs leading-7 text-[#6d5b34]">هذه استمارة طلب أولي؛ لا ترسل تقارير طبية أو مستندات هوية عبر وسائل غير آمنة. قد يتواصل الفريق لطلب المستندات المطلوبة عبر قناة معتمدة. قبول الطلب والإعفاء يخضعان لمراجعة الجهة المختصة.</p>
-          <label className="flex cursor-pointer items-start gap-3 text-sm leading-7"><input type="checkbox" className="mt-1 h-5 w-5 accent-[#391447]" checked={consent} onChange={e=>setConsent(e.target.checked)}/><span>أقر بصحة البيانات، وأوافق على استخدامها لغرض دراسة طلب الإعفاء والتواصل معي بشأنه فقط.</span></label>
-          {status&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{status}</p>}
-          <button disabled={loading} type="submit" className="flex w-full items-center justify-center gap-3 rounded-xl bg-[#2b0a3c] px-5 py-4 text-base font-black text-white shadow-lg transition hover:bg-[#441a56] disabled:opacity-60">{loading?<Loader2 className="animate-spin" size={20}/>:<Send size={20}/>} {loading?"جاري إرسال الطلب...":"إرسال طلب الإعفاء"}</button>
-        </form></>}
-      </div><footer className="py-10 text-center text-xs text-[#77707a]">© ريفانس المالية — طلب الإعفاء من الالتزامات التمويلية</footer>
-    </main>
-  </div>;
+import React,{useEffect,useRef,useState} from "react";
+import {ArrowRight,Plus,Trash2,Send,Loader2,CheckCircle2} from "lucide-react";
+const places:Record<string,string[]>={"الرياض":["الرياض","الخرج","الدرعية","المجمعة"],"مكة المكرمة":["مكة المكرمة","جدة","الطائف","القنفذة","رابغ","الليث"],"المدينة المنورة":["المدينة المنورة","ينبع","العلا"],"المنطقة الشرقية":["الدمام","الخبر","الظهران","الأحساء","القطيف","الجبيل"],"عسير":["أبها","خميس مشيط","بيشة"],"جازان":["جازان","صبيا","أبو عريش"],"القصيم":["بريدة","عنيزة","الرس"],"تبوك":["تبوك","ضباء","الوجه"],"حائل":["حائل"],"نجران":["نجران","شرورة"],"الباحة":["الباحة","بلجرشي"],"الجوف":["سكاكا","القريات"],"الحدود الشمالية":["عرعر","رفحاء","طريف"]};
+const banks=["البنك الأهلي السعودي (SNB)","مصرف الراجحي","مصرف الإنماء","بنك الرياض","البنك السعودي الأول (SAB)","البنك السعودي الفرنسي","بنك البلاد","بنك الجزيرة","البنك العربي الوطني","البنك السعودي للاستثمار","بنك التنمية الاجتماعية","شركة تمويلية أخرى"];
+const types=["تمويل شخصي","تمويل عقاري","تمويل سيارات","تمويل تأجيري","بطاقة ائتمانية","تمويل أعمال","أخرى"];
+const jobs=["موظف قطاع حكومي","موظف قطاع خاص","متقاعد","عاطل عن العمل","عمل حر","أخرى"];
+const docs=["تقرير طبي","قرار إنهاء خدمة","إثبات عجز","شهادة وفاة","كشف حساب تمويلي","خطاب من البنك","مستند آخر"];
+const empty={first:"",middle:"",last:"",id:"",mobile:"",region:"",city:"",age:"",job:"",bank:"",summary:""};
+type Data=typeof empty;
+type Product={key:number,type:string,account:string,amount:string};
+type Attachment={key:number,type:string,file:File|null};
+const field="w-full min-w-0 rounded-2xl border border-[#e9e3d7] bg-[#fafbfc] px-3 py-3 text-right text-[15px] text-[#260f34] placeholder:text-[#a8a4a5] outline-none focus:border-[#c1ac74] focus:ring-2 focus:ring-[#cfbc8c]/20";
+const label="mb-2 block text-right text-sm font-extrabold text-[#250d32]";
+function Signature({setValue}:{setValue:(v:string)=>void}){
+const el=useRef<HTMLCanvasElement>(null),drawing=useRef(false),drawn=useRef(false);
+useEffect(()=>{const c=el.current;if(!c)return;const d=Math.min(devicePixelRatio||1,3);c.width=c.clientWidth*d;c.height=175*d;const ctx=c.getContext("2d");if(ctx){ctx.scale(d,d);ctx.lineWidth=2.2;ctx.strokeStyle="#260d35";ctx.lineCap="round";ctx.lineJoin="round";}},[]);
+const pos=(e:React.PointerEvent<HTMLCanvasElement>)=>{const r=e.currentTarget.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top] as const;};
+return <div><div className="mb-2 flex items-center justify-between"><b>التوقيع الإلكتروني <span className="text-red-500">*</span></b><button className="text-sm text-red-500" type="button" onClick={()=>{const c=el.current;if(c)c.getContext("2d")?.clearRect(0,0,c.width,c.height);drawn.current=false;setValue("");}}>مسح التوقيع</button></div><canvas aria-label="مربع التوقيع الإلكتروني" className="h-[175px] w-full touch-none rounded-2xl border border-[#d8c9a3] bg-white" ref={el} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);drawing.current=true;const [x,y]=pos(e);const ctx=el.current?.getContext("2d");ctx?.beginPath();ctx?.moveTo(x,y);}} onPointerMove={e=>{if(!drawing.current)return;e.preventDefault();const [x,y]=pos(e);const ctx=el.current?.getContext("2d");ctx?.lineTo(x,y);ctx?.stroke();drawn.current=true;}} onPointerUp={()=>{drawing.current=false;if(drawn.current&&el.current)setValue(el.current.toDataURL("image/png"));}} onPointerCancel={()=>{drawing.current=false;}}/><p className="mt-2 text-center text-xs text-[#a6a093]">يرجى التوقيع داخل المربع باستخدام الإصبع أو المؤشر</p></div>;
 }
-export const Route = createFileRoute("/")({ssr:false,head:()=>({meta:[{title:"طلب الإعفاء | ريفانس المالية"},{name:"description",content:"طلب الإعفاء من الالتزامات التمويلية بدون تسجيل دخول"}]}),component:WaiverLanding});
+function Waiver(){
+const [data,setData]=useState<Data>(empty),[products,setProducts]=useState<Product[]>([{key:1,type:"",account:"",amount:""}]),[files,setFiles]=useState<Attachment[]>([{key:1,type:"",file:null}]),[accepted,setAccepted]=useState([false,false]),[signature,setSignature]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState("");
+const [ref]=useState(()=>{const d=new Date();return "RF-"+String(d.getDate()).padStart(2,"0")+String(d.getMonth()+1).padStart(2,"0")+String(d.getFullYear()).slice(-2)+"-"+String(Math.floor(100+Math.random()*900));});
+const set=(k:keyof Data,v:string)=>setData(o=>({...o,[k]:v,...(k==="region"?{city:""}:{})}));
+const sum=products.reduce((t,p)=>t+(Number(p.amount)||0),0);
+const text=(k:keyof Data,placeholder:string,required=true)=> <input className={field} value={data[k]} onChange={e=>set(k,e.target.value)} required={required} placeholder={placeholder}/>;
+const sel=(value:string,fn:(v:string)=>void,options:string[],placeholder:string,disabled=false)=><select className={field} value={value} required disabled={disabled} onChange={e=>fn(e.target.value)} aria-label={placeholder}><option value="">{placeholder}</option>{options.map(o=><option key={o}>{o}</option>)}</select>;
+const labelled=(title:string,control:React.ReactNode,help?:string)=><label className="block min-w-0"><span className={label}>{title} <span className="text-red-500">*</span></span>{control}{help&&<span className="mt-1 block text-right text-xs text-[#a29b8f]">{help}</span>}</label>;
+async function send(e:React.FormEvent<HTMLFormElement>){e.preventDefault();setError("");
+if(!/^[12]\d{9}$/.test(data.id)){setError("يرجى إدخال هوية أو إقامة صحيحة من 10 أرقام.");return;}
+if(!/^05\d{8}$/.test(data.mobile)){setError("رقم الجوال يجب أن يبدأ بـ 05 ويتكون من 10 أرقام.");return;}
+if(products.some(p=>!p.type||!p.amount||Number(p.amount)<=0)){setError("يرجى تحديد نوع كل منتج ومبلغه المتبقي.");return;}
+if(!accepted.every(Boolean)){setError("يجب قبول التفويض والشروط والأحكام.");return;}
+if(!signature){setError("يرجى إضافة التوقيع الإلكتروني.");return;}
+if(files.some(f=>f.file&&!f.type)){setError("يرجى اختيار نوع كل مرفق.");return;}
+if(files.some(f=>f.file&&(f.file.size>8*1024*1024||!(/\.(pdf|png|jpe?g|webp)$/i.test(f.file.name))))){setError("الملفات المقبولة PDF أو صور بحجم لا يتجاوز 8 ميجابايت لكل ملف.");return;}
+setBusy(true);
+try{const payload=new FormData();payload.append("data",JSON.stringify({details:data,products:products.map(({type,account,amount})=>({type,account,amount:Number(amount)})),total:sum,consents:accepted,signature}));files.forEach(f=>{if(f.file)payload.append("files",f.file,f.type+"__"+f.file.name);});const r=await fetch("/api/waiver",{method:"POST",body:payload});const obj=await r.json().catch(()=>({}));if(!r.ok||!obj.reference)throw Error(obj.error||"تعذر استقبال الطلب حاليًا. لا توجد بيانات تم تأكيد حفظها.");setSuccess(obj.reference);}catch(err){setError(err instanceof Error?err.message:"تعذر إرسال الطلب.");}finally{setBusy(false);}}
+return <div dir="rtl" className="min-h-screen bg-[#fcfafb] font-['Tajawal',sans-serif] text-[#250b33]"><header className="sticky top-0 z-20 flex h-[82px] items-center justify-center border-b border-[#eae3d6] bg-white/95 px-4 backdrop-blur"><b className="text-xl sm:text-2xl">نموذج طلب الإعفاء</b><ArrowRight className="absolute right-5" size={26}/></header><main className="mx-auto max-w-4xl px-3 pb-16 pt-5 sm:px-6"><section className="rounded-3xl border border-[#e2d3b0] bg-white p-4 shadow-sm sm:p-7"><div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-[25px] font-black sm:text-3xl">بيانات الطلب الأساسية</h1><span className="rounded-full border border-[#e4d9b8] bg-[#fffcf4] px-4 py-2 font-mono font-bold text-[#b7a06a]" dir="ltr">{ref}</span></div><p className="mt-3 text-sm text-[#a49d91]">يرجى تعبئة جميع البيانات المطلوبة بدقة لضمان سرعة معالجة الطلب.</p><hr className="my-7 border-[#f0eef0]"/>
+{success?<div className="py-16 text-center"><CheckCircle2 className="mx-auto mb-4 text-green-700" size={54}/><h2 className="text-2xl font-bold">تم استلام طلبك</h2><p className="mt-3">الرقم المرجعي: {success}</p></div>:<form className="space-y-6" onSubmit={send}>
+{labelled("الاسم الثلاثي",<div className="grid grid-cols-3 gap-2">{text("first","الأول")}{text("middle","الأوسط")}{text("last","العائلة")}</div>)}
+<div className="grid grid-cols-1 gap-5 sm:grid-cols-2">{labelled("رقم الهوية",<input className={field} value={data.id} inputMode="numeric" required pattern="[12][0-9]{9}" maxLength={10} placeholder="10 أرقام" onChange={e=>set("id",e.target.value.replace(/\D/g,""))}/>)}{labelled("رقم الجوال",<input className={field} required value={data.mobile} inputMode="tel" maxLength={10} placeholder="05xxxxxxxx" onChange={e=>set("mobile",e.target.value.replace(/\D/g,""))}/>,"يبدأ بـ 05 - 10 أرقام")}</div>
+<div className="grid grid-cols-1 gap-5 sm:grid-cols-2">{labelled("المنطقة",sel(data.region,v=>set("region",v),Object.keys(places),"اختر المنطقة"))}{labelled("المدينة",sel(data.city,v=>set("city",v),places[data.region]||[],"اختر المدينة",!data.region))}</div>
+<div className="grid grid-cols-1 gap-5 sm:grid-cols-2">{labelled("العمر",<input className={field} value={data.age} type="number" required min={18} max={120} placeholder="بالسنوات" onChange={e=>set("age",e.target.value)}/>)}{labelled("الحالة الوظيفية",sel(data.job,v=>set("job",v),jobs,"اختر الحالة"))}</div>
+{labelled("الجهة المالية",sel(data.bank,v=>set("bank",v),banks,"اختر البنك أو الجهة التمويلية"))}
+<div className="rounded-3xl border border-[#e7d9b9] bg-gradient-to-b from-white to-[#fcfaf4] p-4 sm:p-6"><h2 className="mb-5 text-[23px] font-black">المنتجات التمويلية</h2>{products.map((p,i)=><div key={p.key} className="mb-5 border-b border-[#efe9db] pb-5 last:border-0">{i>0&&<div className="mb-3 flex items-center justify-between"><b>المنتج {i+1}</b><button type="button" className="flex items-center gap-1 text-red-600" onClick={()=>setProducts(v=>v.filter(x=>x.key!==p.key))}><Trash2 size={15}/> حذف</button></div>}<div className="grid grid-cols-1 gap-4 sm:grid-cols-2"><label><span className="mb-2 block text-sm font-bold text-[#9e9585]">نوع المنتج</span>{sel(p.type,v=>setProducts(old=>old.map(x=>x.key===p.key?{...x,type:v}:x)),types,"اختر النوع")}</label><label><span className="mb-2 block text-sm font-bold text-[#9e9585]">رقم حساب التمويل (اختياري)</span><input className={field} value={p.account} placeholder="رقم الحساب" onChange={e=>setProducts(old=>old.map(x=>x.key===p.key?{...x,account:e.target.value}:x))}/></label></div><label className="mt-4 block"><span className="mb-2 block text-sm font-bold text-[#9e9585]">المبلغ المتبقي</span><input className={field} required min="0.01" step="0.01" type="number" placeholder="0.00" value={p.amount} onChange={e=>setProducts(old=>old.map(x=>x.key===p.key?{...x,amount:e.target.value}:x))}/></label></div>)}<button type="button" className="mx-auto flex items-center gap-2 rounded-full border border-[#dfd0af] bg-white px-5 py-3 text-sm font-bold" onClick={()=>setProducts(p=>[...p,{key:Math.max(...p.map(x=>x.key))+1,type:"",account:"",amount:""}])}><Plus size={17}/> هل تريد إضافة منتج آخر؟</button><div className="mt-6 flex items-center justify-between border-t border-[#efe8d9] pt-5"><b className="text-[#9f9789]">المجموع الكلي:</b><strong className="text-lg" dir="ltr">ر.س {sum.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}</strong></div></div>
+<label className="block"><span className="mb-3 block text-lg font-extrabold">ملخص الحالة (اختياري)</span><textarea className={field+" min-h-[125px] resize-y"} value={data.summary} maxLength={1500} placeholder="اكتب نبذة مختصرة عن سبب طلب الإعفاء..." onChange={e=>set("summary",e.target.value)}/></label>
+<div><h3 className="mb-4 text-lg font-extrabold">المرفقات الداعمة</h3>{files.map((f,i)=><div key={f.key} className="mb-3 flex items-center gap-2"><select aria-label="نوع المرفق" value={f.type} onChange={e=>setFiles(old=>old.map(x=>x.key===f.key?{...x,type:e.target.value}:x))} className="w-[42%] rounded-xl border border-[#e8e2d7] bg-white px-2 py-3 text-sm"><option value="">نوع المرفق</option>{docs.map(d=><option key={d}>{d}</option>)}</select><label className="min-w-0 flex-1 cursor-pointer truncate rounded-xl border border-[#e8e2d7] bg-[#fafbfc] px-3 py-3 text-sm">{f.file?.name||"اختر ملفًا..."}<input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" className="sr-only" onChange={e=>setFiles(old=>old.map(x=>x.key===f.key?{...x,file:e.target.files?.[0]||null}:x))}/></label>{i>0&&<button type="button" aria-label="حذف مرفق" className="text-red-600" onClick={()=>setFiles(old=>old.filter(x=>x.key!==f.key))}><Trash2 size={17}/></button>}</div>)}<button type="button" className="mx-auto mt-4 flex items-center gap-2 rounded-full border border-[#dfd0af] px-5 py-3 text-sm" onClick={()=>setFiles(p=>[...p,{key:Math.max(...p.map(x=>x.key))+1,type:"",file:null}])}><Plus size={17}/> هل تريد إضافة مرفق آخر؟</button></div>
+<div className="space-y-4 rounded-2xl border border-[#eff0f1] bg-[#f8f9fa] p-4 text-sm leading-7 sm:p-6">{[<>أوافق على <b className="text-[#b7a46d]">تفويض ريفانس المالية</b> بالاطلاع على المستندات ودراسة الحالة ومتابعة الإجراءات مع الجهات التمويلية.</>,<>أوافق على <b className="text-[#b7a46d]">الشروط والأحكام</b>، وأتعهد بصحة جميع البيانات المدخلة والمرفقات.</>].map((txt,i)=><label key={i} className="flex cursor-pointer items-start gap-3"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-[#b8a570]" checked={accepted[i]} onChange={e=>setAccepted(a=>a.map((x,j)=>i===j?e.target.checked:x))}/><span>{txt}</span></label>)}</div>
+<Signature setValue={setSignature}/><p className="text-xs leading-6 text-[#968f84]">تقديم الطلب لا يعني الموافقة على الإعفاء. لا تُرسل بيانات حساسة ما لم تتأكد من أن الخدمة معتمدة لاستقبالها.</p>{error&&<p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}<button disabled={busy} type="submit" className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#2b0d3c] px-5 py-4 font-black text-white disabled:opacity-50">{busy?<Loader2 className="animate-spin" size={19}/>:<Send size={19}/>} {busy?"جارٍ إرسال الطلب...":"إرسال طلب الإعفاء"}</button></form>}</section><footer className="py-10 text-center text-xs text-[#a1988d]">© ريفانس المالية — طلب الإعفاء</footer></main></div>;
+}
+export const Route=createFileRoute("/")({ssr:false,head:()=>({meta:[{title:"نموذج طلب الإعفاء | ريفانس المالية"},{name:"description",content:"نموذج طلب الإعفاء من الالتزامات التمويلية"}]}),component:Waiver});
