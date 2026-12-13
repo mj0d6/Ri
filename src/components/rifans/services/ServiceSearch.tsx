@@ -20,6 +20,7 @@ export const ServiceSearch: React.FC<ServiceSearchProps> = ({
         {/* Input Field: 52-56px height */}
         <input
           type="text"
+          data-service-search="true"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}

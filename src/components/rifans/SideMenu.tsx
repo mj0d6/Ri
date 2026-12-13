@@ -21,11 +21,12 @@ const topItems: MenuItem[] = [
 ];
 
 const fieldItems: MenuItem[] = [
-  { label: 'الخدمات المالية', href: '#/business-field/financial' },
-  { label: 'الخدمات المصرفية', href: '#/business-field/banking' },
+  { label: 'الخدمات المصرفية والمالية', href: '#/business-field/banking-financial' },
   { label: 'الخدمات العقارية', href: '#/business-field/real-estate' },
-  { label: 'الخدمات القضائية والقانونية', href: '#/business-field/legal' },
-  { label: 'الخدمات الإلكترونية', href: '#/electronic-services' },
+  { label: 'الخدمات القانونية والعدلية', href: '#/business-field/legal' },
+  { label: 'الخدمات الحكومية والإلكترونية', href: '#/business-field/gov-electronic' },
+  { label: 'الخدمات المهنية والوظيفية', href: '#/business-field/career-professional' },
+  { label: 'دليل الخدمات الكامل (31 خدمة)', href: '#/services' },
 ];
 
 // Clean Vector Icons identical to Footer

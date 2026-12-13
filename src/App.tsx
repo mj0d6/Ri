@@ -307,8 +307,8 @@ const AppContent: React.FC = () => {
       const found = getSubServiceById(sid);
       if (found) {
         if (found.subService.id === 'waiver-request') return <HealthDisabilityWaiverPage />;
-        if (found.field.id === 'electronic') {
-          return <ElectronicServicesPage initialServiceId={sid} onBack={() => navigateTo('#/electronic-services')} />;
+        if (found.field.id === 'gov-electronic') {
+          return <ElectronicServicesPage initialServiceId={sid} onBack={() => navigateTo('#/business-field/gov-electronic')} />;
         }
         return <BusinessFieldPage fieldId={found.field.id} serviceId={sid} onBack={() => navigateTo('#business-fields')} />;
       }
@@ -325,7 +325,7 @@ const AppContent: React.FC = () => {
       return <BusinessFieldPage fieldId={fieldId} onBack={() => navigateTo('#business-fields')} />;
     }
     if (route === '#/business-fields') {
-      return <BusinessFieldPage fieldId="financial" onBack={() => navigateTo('#business-fields')} />;
+      return <BusinessFieldPage fieldId="banking-financial" onBack={() => navigateTo('#business-fields')} />;
     }
     if (route.startsWith('#/section/')) {
       const sectionId = route.replace('#/section/', '');
@@ -385,8 +385,8 @@ const AppContent: React.FC = () => {
       case '#/health-waiver':
       case '#/waiver-health': return <HealthDisabilityWaiverPage />;
       case '#/waive-info': return <HealthDisabilityWaiverPage />;
-      case '#/scheduling-info': return <BusinessFieldPage fieldId="banking" serviceId="rescheduling-request" />;
-      case '#/seized-amounts-info': return <BusinessFieldPage fieldId="banking" serviceId="statutory-ratio-request" />;
+      case '#/scheduling-info': return <BusinessFieldPage fieldId="banking-financial" serviceId="rescheduling-request" />;
+      case '#/seized-amounts-info': return <BusinessFieldPage fieldId="banking-financial" serviceId="statutory-ratio-request" />;
       case '#/client-card': return <ClientCard />;
       case '#/domain-check': return <DomainVerificationCheck />;
       case '#/admin': return <LandingPage />;

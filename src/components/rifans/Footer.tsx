@@ -56,7 +56,7 @@ export const Footer: React.FC = () => {
         'pending_service_request',
         JSON.stringify({
           serviceId: 'waiver-request',
-          fieldId: 'financial',
+          fieldId: 'banking-financial',
           prefill: {
             serviceName: 'طلب خدمة عام',
             notes: 'طلب خدمة مقدم عبر التذييل'
@@ -232,8 +232,8 @@ export const Footer: React.FC = () => {
                       </FooterNavLink>
                     </li>
                     <li>
-                      <FooterNavLink href="#/electronic-services" onClick={(e) => handleNavigate('#/electronic-services', e)}>
-                        الخدمات الإلكترونية
+                      <FooterNavLink href="#/business-field/gov-electronic" onClick={(e) => handleNavigate('#/business-field/gov-electronic', e)}>
+                        الخدمات الحكومية والإلكترونية
                       </FooterNavLink>
                     </li>
                     <li>

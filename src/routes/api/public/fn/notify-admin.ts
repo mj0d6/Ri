@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getCaller } from "@/lib/auth-session.server";
 import { sendMail, arrayBufferToBase64 } from "@/lib/rifans-mail.server";
+import { BUSINESS_FIELDS_DATA } from "@/data/businessFieldsData";
+import { resolveRequestDisplayInfo } from "@/lib/servicesTaxonomy";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -44,18 +46,7 @@ export const Route = createFileRoute("/api/public/fn/notify-admin")({
           const phone = userData?.phone || "غير محدد";
           const nationalId = userData?.national_id || "غير محدد";
           const email = userData?.email || "غير محدد";
-          const typeMap: Record<string, string> = {
-            waive_request: "طلب إعفاء",
-            rescheduling_request: "طلب جدولة",
-            scheduling_request: "طلب جدولة",
-            service_request: "طلب خدمة",
-            financial_consultation: "استشارة مالية",
-            contact: "تواصل",
-            general: "طلب عام",
-            contract_signed: "توقيع عقد",
-            new_client: "عميل جديد",
-          };
-          const requestType = typeMap[requestData?.type] || requestData?.type || "عام";
+          const requestType = resolveRequestDisplayInfo(requestData || {}, BUSINESS_FIELDS_DATA).serviceName;
           const requestId = requestData?.id || "غير محدد";
           const details = requestData?.details || "";
           const data = requestData?.data || {};

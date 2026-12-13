@@ -14,6 +14,8 @@ import { getMyRequests, getMyNotifications, getMyContracts, getMyInvoices, getMy
 import { getMyOpenRequests } from '../../lib/openRequestsApi';
 import { notifyAdmins, archiveNotification, customerTargetHash, formatBadge } from '../../lib/notifications';
 import { formatAmount } from '../../lib/formatNumber';
+import { BUSINESS_FIELDS_DATA, SubServiceItem } from '../../data/businessFieldsData';
+import { resolveRequestDisplayInfo } from '../../lib/servicesTaxonomy';
 
 interface CustomerDashboardProps {
   user: UserProfile;
@@ -151,33 +153,46 @@ const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ user, onClose, on
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   const [showServiceBrowser, setShowServiceBrowser] = useState(false);
 
-  // Service categories with sub-services for the dropdown browser (4 main categories)
-  const serviceCategories = [
-    { 
-      id: 'consulting', label: 'الاستشارات المالية', icon: <MessageSquare size={16} className="text-gold" />,
-      subServices: ['التخطيط والتحليل المالي', 'استشارات التعثر والتمويل', 'إعادة الهيكلة والتسويات المالية', 'الاستشارات الاستثمارية']
-    },
-    { 
-      id: 'banking', label: 'الخدمات المصرفية', icon: <Building2 size={16} className="text-gold" />,
-      subServices: ['إدارة المنتجات التمويلية', 'إعادة جدولة القروض', 'نقاط البيع والمحافظ الرقمية', 'تنظيم وتنسيق الحسابات البنكية']
-    },
-    { 
-      id: 'realestate', label: 'الحلول العقارية', icon: <Home size={16} className="text-gold" />,
-      subServices: ['التمويل العقاري والرهن', 'التقييم العقاري المعتمد', 'التوثيق والإفراغ العقاري', 'إدارة الأملاك وعقود الإيجار']
-    },
-    { 
-      id: 'legal', label: 'الخدمات القانونية', icon: <Scale size={16} className="text-gold" />,
-      subServices: ['صياغة وتوثيق العقود', 'رفع الدعاوى والاعتراضات', 'معالجة ملفات وقضايا التنفيذ', 'الاستشارات الزكوية والضريبية']
-    },
-  ];
+  const fieldIcons: Record<string, React.ReactNode> = {
+    'banking-financial': <Building2 size={16} className="text-gold" />,
+    'real-estate': <Home size={16} className="text-gold" />,
+    legal: <Scale size={16} className="text-gold" />,
+    'gov-electronic': <MessageSquare size={16} className="text-gold" />,
+    'career-professional': <Briefcase size={16} className="text-gold" />,
+  };
 
-  const handleServiceSubRequest = (categoryId: string, subServiceName: string) => {
+  // Service categories mapped directly from the 5 canonical Business Fields
+  const serviceCategories = BUSINESS_FIELDS_DATA.map((field) => ({
+    id: field.id,
+    label: field.title,
+    icon: fieldIcons[field.id] || <Briefcase size={16} className="text-gold" />,
+    subServices: field.subServices,
+  }));
+
+  const handleServiceSubRequest = (categoryId: string, subService: SubServiceItem) => {
+    if (subService.status === 'unavailable') return;
     setShowRequestTypeSelector(false);
     setShowServiceBrowser(false);
     setExpandedCategory(null);
-    window.dispatchEvent(new CustomEvent('open-waive-form', { 
-      detail: { ...userData, requestType: 'service_request', serviceCategory: categoryId, subService: subServiceName } 
-    }));
+    if (subService.id === 'waiver-request') {
+      onClose();
+      window.location.hash = '#/health-waiver';
+      return;
+    }
+    window.dispatchEvent(
+      new CustomEvent('open-service-form', {
+        detail: {
+          serviceId: subService.id,
+          fieldId: categoryId,
+          prefill: {
+            ...userData,
+            groupId: subService.groupId,
+            groupTitle: subService.groupTitle,
+            notes: `طلب خدمة: ${subService.name}`,
+          },
+        },
+      })
+    );
     onClose();
   };
 
@@ -1095,16 +1110,15 @@ const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ user, onClose, on
                    <Loader2 className="animate-spin text-gold" size={32} />
                  </div>
                ) : requests.length > 0 ? (
-                 requests.map((req) => (
+                 requests.map((req) => {
+                   const reqInfo = resolveRequestDisplayInfo(req, BUSINESS_FIELDS_DATA);
+                   return (
                     <div key={req.id} className="bg-white dark:bg-[#12031a] p-3 rounded-[16px] border border-gold/20 shadow-sm group hover:border-gold/50 transition-all text-right">
                        <div className="flex justify-between items-start mb-2">
                           <div className="flex items-center gap-2">
                             <span className="w-2 h-2 rounded-full bg-gold block animate-pulse"></span>
                             <h3 className="text-[13px] font-bold text-brand dark:text-white">
-                              {req.type === 'waive_request' ? 'طلب إعفاء من الإلتزامات المالية' : 
-                               req.type === 'rescheduling_request' ? 'اعادة جدولة المنتجات التمويلية' : 
-                               req.type === 'seized_amounts_request' ? 'اتاحة النسبة النظامية والمبالغ المستثناه' :
-                               'طلب استشارة مالية'}
+                              {reqInfo.serviceName}
                             </h3>
                           </div>
                           {getStatusBadge(req.status)}
@@ -1114,10 +1128,7 @@ const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ user, onClose, on
                          <span className="bg-gray-100 dark:bg-white/5 px-1.5 py-0.5 rounded text-gray-500">{req.id}</span>
                        </div>
                        <p className="text-[12px] text-gray-600 dark:text-gray-300 leading-relaxed border-t border-gray-50 dark:border-white/5 pt-2 mt-2">
-                         {req.type === 'waive_request' ? `طلب إعفاء للجهة: ${req.data?.bank || ''}` : 
-                          req.type === 'rescheduling_request' ? `إعادة جدولة للمنتجات التمويلية - ${req.data?.bank || ''}` :
-                          req.type === 'seized_amounts_request' ? `اتاحة النسبة النظامية - ${req.data?.bank || ''}` :
-                          `استشارة براتب: ${req.data?.salary || ''}`}
+                         {reqInfo.summaryLine}
                        </p>
 
                        {/* Preview & Delete Buttons */}
@@ -1183,7 +1194,8 @@ const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ user, onClose, on
                          </div>
                        )}
                     </div>
-                 ))
+                   );
+                 })
                ) : (
                  <div className="text-right py-10 text-muted flex flex-col items-start gap-3">
                     <FileText size={40} className="opacity-20" />
@@ -1239,9 +1251,7 @@ const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ user, onClose, on
                           <p className="text-[11px] text-green-700 mb-2">وُقّع في: {new Date(contract.signed_at).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })}</p>
                         )}
                          <p className="text-[11px] text-muted mb-3">
-                          {contract.type === 'waive_request' ? 'طلب إعفاء من الالتزامات' : 
-                           contract.type === 'rescheduling_request' ? 'إعادة جدولة المنتجات التمويلية' : 
-                           contract.type === 'seized_amounts_request' ? 'إتاحة النسبة النظامية والمبالغ المستثناه' : 'طلب استشارة مالية'}
+                          {resolveRequestDisplayInfo({ type: contract.type, data: (req as any)?.data }, BUSINESS_FIELDS_DATA).serviceName}
                          </p>
                         
                         {!contract.signed_at ? (
@@ -1303,9 +1313,7 @@ const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ user, onClose, on
                        </span>
                      </div>
                      <p className="text-[11px] text-muted mb-2">
-                       {inv.type === 'waive_request' ? 'طلب إعفاء من الالتزامات' : 
-                        inv.type === 'rescheduling_request' ? 'إعادة جدولة المنتجات التمويلية' : 
-                        inv.type === 'seized_amounts_request' ? 'إتاحة النسبة النظامية والمبالغ المستثناه' : 'طلب استشارة مالية'}
+                       {resolveRequestDisplayInfo({ type: inv.type }, BUSINESS_FIELDS_DATA).serviceName}
                      </p>
                      <div className="flex justify-between items-center mb-3">
                        <span className="text-[11px] text-muted">{new Date(inv.created_at).toLocaleDateString('ar-SA')}</span>
@@ -1976,16 +1984,28 @@ const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ user, onClose, on
                         </button>
                         {expandedCategory === cat.id && (
                           <div className="p-2 bg-gray-50/70 dark:bg-black/20 space-y-1.5 border-t border-gray-100 dark:border-white/10 animate-in slide-in-from-top-1">
-                            {cat.subServices.map(sub => (
-                              <button 
-                                key={sub} 
-                                onClick={() => handleServiceSubRequest(cat.id, sub)}
-                                className="w-full p-2.5 bg-white dark:bg-white/5 border border-gray-100 dark:border-white/10 rounded-lg text-[11px] font-bold text-brand dark:text-white hover:border-gold/50 hover:bg-gold/5 flex items-center justify-between transition-all text-right"
-                              >
-                                <span>{sub}</span>
-                                <ArrowRight size={12} className="rotate-180 text-gold" />
-                              </button>
-                            ))}
+                            {cat.subServices.map(sub => {
+                              const isUnavailable = sub.status === 'unavailable';
+                              return (
+                                <button 
+                                  key={sub.id} 
+                                  disabled={isUnavailable}
+                                  onClick={() => handleServiceSubRequest(cat.id, sub)}
+                                  className={`w-full p-2.5 bg-white dark:bg-white/5 border border-gray-100 dark:border-white/10 rounded-lg text-[11px] font-bold flex items-center justify-between transition-all text-right ${
+                                    isUnavailable
+                                      ? 'opacity-60 cursor-not-allowed text-gray-500'
+                                      : 'text-brand dark:text-white hover:border-gold/50 hover:bg-gold/5 cursor-pointer'
+                                  }`}
+                                >
+                                  <span>{sub.name}</span>
+                                  {isUnavailable ? (
+                                    <span className="text-[9.5px] font-semibold text-amber-600 dark:text-amber-400">غير متاحة حالياً</span>
+                                  ) : (
+                                    <ArrowRight size={12} className="rotate-180 text-gold" />
+                                  )}
+                                </button>
+                              );
+                            })}
                           </div>
                         )}
                       </div>

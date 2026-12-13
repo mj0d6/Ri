@@ -28,6 +28,8 @@ import { getAdminSubmissions, getAdminUsers, getAdminNotifications, getAdminCont
 import { formatAmount } from '../../lib/formatNumber';
 import { adminMarkRead, adminMarkAllRead, adminArchive, subscribeAdminNotifications, formatBadge } from '../../lib/notifications';
 import { toPng } from 'html-to-image';
+import { BUSINESS_FIELDS_DATA } from '../../data/businessFieldsData';
+import { isGeneralServiceRequestType, resolveRequestDisplayInfo } from '../../lib/servicesTaxonomy';
 
 interface AdminDashboardProps {
   onClose: () => void;
@@ -89,20 +91,8 @@ const escapeHtml = (value: unknown) =>
     .split('"').join('&quot;')
     .split("'").join('&#39;');
 
-const getRequestTypeLabel = (type?: string) => {
-  switch (type) {
-    case 'waive_request':
-      return 'طلب إعفاء';
-    case 'rescheduling_request':
-    case 'scheduling_request':
-      return 'طلب جدولة';
-    case 'service_request':
-      return 'طلب خدمة';
-    case 'seized_amounts_request':
-      return 'إتاحة النسبة النظامية';
-    default:
-      return 'طلب خدمة';
-  }
+const getRequestTypeLabel = (type?: string, submission?: any) => {
+  return resolveRequestDisplayInfo(submission || { type }, BUSINESS_FIELDS_DATA).serviceName;
 };
 
 const getDocumentTypeLabel = (type: AdminDocumentKind) => {
@@ -2396,7 +2386,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onClose }) => {
           <StatCard 
             icon={<Briefcase className="text-amber-500" />} 
             label="طلبات الخدمات" 
-            value={submissions.filter(s => s.type === 'service_request').length} 
+            value={submissions.filter(s => isGeneralServiceRequestType(s.type)).length} 
             color="amber" 
             onClick={() => setActiveTab('service_requests')} 
           />
@@ -2577,7 +2567,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onClose }) => {
                   </div>
                   <div className="min-w-0">
                     <div className="font-bold text-brand dark:text-white truncate">{s.user_name || 'عميل'}</div>
-                    <div className="text-[10px] text-muted truncate">{s.type === 'waive_request' ? 'طلب إعفاء' : s.type === 'service_request' ? 'طلب خدمة' : 'طلب جدولة'}</div>
+                    <div className="text-[10px] text-muted truncate">{getRequestTypeLabel(s.type, s)}</div>
                   </div>
                 </div>
                 <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${getStatusColor(s.status)}`}>
@@ -2657,7 +2647,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onClose }) => {
                   </div>
                   <div>
                     <div className="text-xs font-bold text-brand dark:text-white">{s.user_name}</div>
-                    <div className="text-[10px] text-muted">{s.type === 'waive_request' ? 'طلب إعفاء' : 'إعادة جدولة'}</div>
+                    <div className="text-[10px] text-muted">{getRequestTypeLabel(s.type, s)}</div>
                   </div>
                 </div>
                 <span className={`text-[9px] font-bold px-2 py-1 rounded-full border ${getStatusColor(s.status)}`}>
@@ -2727,8 +2717,13 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onClose }) => {
 
   const renderRequests = (types: string | string[]) => {
     const isAll = types === 'all';
+    const isServiceBucket = types === 'service_request';
     const typeArray = Array.isArray(types) ? types : (isAll ? [] : [types]);
-    const requests = isAll ? filteredSubmissions : filteredSubmissions.filter(s => typeArray.includes(s.type));
+    const requests = isAll
+      ? filteredSubmissions
+      : isServiceBucket
+        ? filteredSubmissions.filter(s => isGeneralServiceRequestType(s.type))
+        : filteredSubmissions.filter(s => typeArray.includes(s.type));
     const isWaiveOrReschedule = !isAll && typeArray.some(t => ['waive_request', 'rescheduling_request', 'scheduling_request'].includes(t));
     return (
       <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -2807,9 +2802,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onClose }) => {
                   {isAll && (
                     <td className="p-4 whitespace-nowrap">
                       <span className="text-[11px] font-bold text-gold px-2.5 py-1 rounded-full bg-gold/10 border border-gold/20">
-                        {s.type === 'waive_request' ? 'طلب إعفاء' :
-                         s.type === 'rescheduling_request' || s.type === 'scheduling_request' ? 'طلب جدولة' :
-                         s.type === 'service_request' ? 'طلب خدمة' : 'طلب عام'}
+                        {getRequestTypeLabel(s.type, s)}
                       </span>
                     </td>
                   )}
@@ -2867,9 +2860,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onClose }) => {
                   <div>
                     <span className="text-muted">النوع: </span>
                     <span className="font-bold text-gold">
-                      {s.type === 'waive_request' ? 'طلب إعفاء' :
-                       s.type === 'rescheduling_request' || s.type === 'scheduling_request' ? 'طلب جدولة' :
-                       s.type === 'service_request' ? 'طلب خدمة' : 'طلب عام'}
+                      {getRequestTypeLabel(s.type, s)}
                     </span>
                   </div>
                 )}
@@ -4040,9 +4031,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onClose }) => {
                         {getStatusLabel(selectedSubmission.status)}
                       </span>
                       <span className="text-[7px] sm:text-[9px] text-gold/80">
-                        {selectedSubmission.type === 'waive_request' ? 'طلب إعفاء' : 
-                         selectedSubmission.type === 'rescheduling_request' ? 'إعادة جدولة' : 
-                         selectedSubmission.type === 'service_request' ? 'طلب خدمة' : 'طلب'}
+                        {getRequestTypeLabel(selectedSubmission.type, selectedSubmission)}
                       </span>
                     </div>
                   </div>
@@ -4767,7 +4756,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onClose }) => {
           <NavButton active={activeTab === 'home'} onClick={() => { setActiveTab('home'); setIsSidebarOpen(false); }} icon={<LayoutDashboard size={18} />} label="الرئيسية" />
           <NavButton active={activeTab === 'clients'} onClick={() => { setActiveTab('clients'); setIsSidebarOpen(false); }} icon={<Users size={18} />} label="العملاء" badge={users.length || undefined} />
           <NavButton active={activeTab === 'all_requests'} onClick={() => { setActiveTab('all_requests'); setIsSidebarOpen(false); }} icon={<FolderOpen size={18} />} label="الطلبات" badge={submissions.length || undefined} />
-          <NavButton active={activeTab === 'service_requests'} onClick={() => { setActiveTab('service_requests'); setIsSidebarOpen(false); }} icon={<Briefcase size={18} />} label="طلبات الخدمات" badge={submissions.filter(s => s.type === 'service_request').length || undefined} />
+          <NavButton active={activeTab === 'service_requests'} onClick={() => { setActiveTab('service_requests'); setIsSidebarOpen(false); }} icon={<Briefcase size={18} />} label="طلبات الخدمات" badge={submissions.filter(s => isGeneralServiceRequestType(s.type)).length || undefined} />
           <NavButton active={activeTab === 'waive_requests'} onClick={() => { setActiveTab('waive_requests'); setIsSidebarOpen(false); }} icon={<FileText size={18} />} label="طلبات الإعفاء" badge={submissions.filter(s => s.type === 'waive_request').length || undefined} />
           <NavButton active={activeTab === 'rescheduling_requests'} onClick={() => { setActiveTab('rescheduling_requests'); setIsSidebarOpen(false); }} icon={<RefreshCw size={18} />} label="طلبات الجدولة" badge={submissions.filter(s => s.type === 'rescheduling_request' || s.type === 'scheduling_request').length || undefined} />
           <NavButton 

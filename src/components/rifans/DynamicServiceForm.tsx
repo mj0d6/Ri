@@ -90,6 +90,13 @@ export const DynamicServiceForm: React.FC<DynamicServiceFormProps> = ({
         }
       });
     }
+    if (prefill?.serviceOption) {
+      if (initial.serviceOption !== undefined) {
+        initial.serviceOption = prefill.serviceOption;
+      } else {
+        initial.selectedOption = prefill.serviceOption;
+      }
+    }
     return initial;
   });
 
@@ -285,6 +292,9 @@ export const DynamicServiceForm: React.FC<DynamicServiceFormProps> = ({
         service_name: subService.name,
         service_category: field.id,
         service_category_title: field.title,
+        service_group_id: prefill?.groupId || subService.groupId || '',
+        service_group_title: prefill?.groupTitle || subService.groupTitle || '',
+        selectedOption: prefill?.serviceOption || '',
         request_number: generatedCode,
         fullName: fullName.trim(),
         nationalId: nationalId.trim(),
@@ -303,17 +313,24 @@ export const DynamicServiceForm: React.FC<DynamicServiceFormProps> = ({
 
       // Upload any attachments if available
       const uploadedDocNames: string[] = [];
+      const uploadedFiles: Array<{ fileName: string; filePath: string; type: string }> = [];
       for (const att of attachments) {
         if (att.file) {
           try {
-            await uploadDocument(att.file);
+            const uploaded = await uploadDocument(att.file);
             uploadedDocNames.push(att.file.name);
+            uploadedFiles.push({
+              fileName: uploaded.fileName,
+              filePath: uploaded.filePath,
+              type: att.type || 'مستند مرفق',
+            });
           } catch (uploadErr) {
             console.warn('Doc upload note:', uploadErr);
           }
         }
       }
       requestPayload.uploadedDocuments = uploadedDocNames;
+      requestPayload.files = uploadedFiles;
 
       // Submit request to API
       const result: any = await submitRequest(requestPayload);
@@ -355,11 +372,15 @@ export const DynamicServiceForm: React.FC<DynamicServiceFormProps> = ({
               <FileText size={18} className="sm:w-5 sm:h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-gold/20 text-gold border border-gold/30">
                   {field.title}
                 </span>
-                <span className="text-[10px] sm:text-[11px] text-gray-300">خدمة موجهة للأفراد</span>
+                {(prefill?.groupTitle || subService.groupTitle) && (
+                  <span className="text-[10px] sm:text-[11px] font-semibold text-gold/80">
+                    • {prefill?.groupTitle || subService.groupTitle}
+                  </span>
+                )}
               </div>
               <h2 className="text-xs sm:text-sm md:text-base font-black text-white mt-0.5 leading-tight">
                 نموذج طلب: {subService.name}

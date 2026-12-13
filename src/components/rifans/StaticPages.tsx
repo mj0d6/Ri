@@ -15,6 +15,9 @@ import { safeStringify } from '../../utils/safeJson';
 import { submitRequest } from '../../lib/api';
 import { supabase } from '@/integrations/supabase/client';
 import { navigateTo } from '../../utils/scrollManager';
+import { BUSINESS_FIELDS_DATA, getFieldGroups } from '../../data/businessFieldsData';
+import { searchAndFilterServices, FlattenedServiceEntry } from '../../lib/servicesTaxonomy';
+import { ServiceSearch, ServiceCategoryTabs, ServiceItemCard } from './services';
 
 // Layout Wrapper
 export const PageLayout: React.FC<{ title: string; children: React.ReactNode; backLink?: string; backText?: string }> = ({ title, children, backLink = '#/', backText = 'العودة للرئيسية' }) => {
@@ -53,42 +56,236 @@ export const PageLayout: React.FC<{ title: string; children: React.ReactNode; ba
   );
 };
 
-// Main Services Directory Page
+// Main Services Directory Page (Complete 5 Fields • 18 Groups • 31 Services)
 export const ServicesPage: React.FC = () => {
-  const allServices = [
-    { id: 'consulting', name: 'الاستشارات المالية', desc: 'استشارات مالية واستثمارية، إدارة وتخطيط الميزانية، وحلول التعثر وسجل سمة.', icon: <MessageSquare className="text-gold" size={24} /> },
-    { id: 'banking', name: 'الخدمات المصرفية', desc: 'إدارة المنتجات التمويلية، إعادة جدولة القروض، نقاط البيع وتنظيم الحسابات.', icon: <Building2 className="text-gold" size={24} /> },
-    { id: 'realestate', name: 'الحلول العقارية', desc: 'التمويل والرهن العقاري، التقييم المعتمد، التوثيق والإفراغ وإدارة الأملاك.', icon: <Home className="text-gold" size={24} /> },
-    { id: 'legal', name: 'الخدمات القانونية', desc: 'التمثيل القضائي، معالجة ملفات التنفيذ، صياغة العقود، والامتثال الزكوي والضريبي.', icon: <Scale className="text-gold" size={24} /> },
-  ];
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [selectedFieldId, setSelectedFieldId] = React.useState<string>('all');
+  const [selectedGroupId, setSelectedGroupId] = React.useState<string>('all');
+
+  const fieldTabs = React.useMemo(
+    () => [
+      { key: 'all', label: 'جميع المجالات (31)' },
+      ...BUSINESS_FIELDS_DATA.map((f) => ({
+        key: f.id,
+        label: `${f.title} (${f.subServices.length})`,
+      })),
+    ],
+    []
+  );
+
+  const availableGroups = React.useMemo(() => {
+    if (selectedFieldId === 'all') return [];
+    const field = BUSINESS_FIELDS_DATA.find((f) => f.id === selectedFieldId);
+    return field ? getFieldGroups(field) : [];
+  }, [selectedFieldId]);
+
+  const matchingServices = React.useMemo(
+    () =>
+      searchAndFilterServices(BUSINESS_FIELDS_DATA, {
+        query: searchQuery,
+        fieldId: selectedFieldId,
+        groupId: selectedGroupId,
+      }),
+    [searchQuery, selectedFieldId, selectedGroupId]
+  );
+
+  const groupedByFieldAndGroup = React.useMemo(() => {
+    const fieldOrder: Array<{
+      fieldId: string;
+      fieldTitle: string;
+      fieldNumber: string;
+      groups: Array<{
+        groupId: string;
+        groupTitle: string;
+        groupNumber: string;
+        items: FlattenedServiceEntry[];
+      }>;
+    }> = [];
+
+    for (const item of matchingServices) {
+      let fieldBucket = fieldOrder.find((f) => f.fieldId === item.fieldId);
+      if (!fieldBucket) {
+        fieldBucket = {
+          fieldId: item.fieldId,
+          fieldTitle: item.fieldTitle,
+          fieldNumber: item.fieldNumber,
+          groups: [],
+        };
+        fieldOrder.push(fieldBucket);
+      }
+
+      let groupBucket = fieldBucket.groups.find((g) => g.groupId === item.groupId);
+      if (!groupBucket) {
+        groupBucket = {
+          groupId: item.groupId,
+          groupTitle: item.groupTitle,
+          groupNumber: item.groupNumber,
+          items: [],
+        };
+        fieldBucket.groups.push(groupBucket);
+      }
+      groupBucket.items.push(item);
+    }
+
+    return fieldOrder;
+  }, [matchingServices]);
+
+  const handleFieldChange = (key: string) => {
+    setSelectedFieldId(key);
+    setSelectedGroupId('all');
+  };
 
   return (
-    <PageLayout title="دليل الخدمات">
-      <div className="grid grid-cols-1 gap-4">
-        {allServices.map((service) => (
-          <a 
-            key={service.id} 
-            href={`#/category/${service.id}`}
-            className="group block bg-white dark:bg-[#1a0b25] p-5 rounded-[24px] border border-gold/20 shadow-sm hover:border-gold hover:shadow-md transition-all duration-300"
-          >
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex-1">
-                <h3 className="text-base md:text-lg font-extrabold text-brand dark:text-white group-hover:text-gold transition-colors">{service.name}</h3>
-                <p className="text-[12px] text-muted dark:text-gray-400 mt-1">{service.desc}</p>
-              </div>
-              <ChevronLeft size={18} className="text-gold opacity-0 group-hover:opacity-100 transition-all transform translate-x-2 group-hover:translate-x-0 shrink-0" />
-            </div>
+    <PageLayout title="دليل الخدمات الشامل">
+      <div className="space-y-6 text-right" dir="rtl">
+        <p className="text-[13.5px] sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed m-0">
+          استعرض كافة خدمات ريفانس المالية الـ 31 المصنفة ضمن خمسة مجالات أعمال رئيسية و18 مجموعة خدمات منظمة.
+        </p>
+
+        {/* Search */}
+        <ServiceSearch
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="ابحث باسم الخدمة أو المجال أو المجموعة (مثل: تسويات، عقاري، منازعات، سيرة ذاتية...)"
+        />
+
+        {/* 5 Main Fields Filter Tabs */}
+        <ServiceCategoryTabs
+          tabs={fieldTabs}
+          activeKey={selectedFieldId}
+          onChange={(k) => handleFieldChange(String(k))}
+        />
+
+        {/* Group Filter Buttons when a field is active */}
+        {availableGroups.length > 0 && (
+          <div className="flex items-center gap-2 flex-wrap pt-1">
+            <button
+              type="button"
+              onClick={() => setSelectedGroupId('all')}
+              className={`px-3 py-1.5 rounded-lg text-[12px] font-bold border transition-colors cursor-pointer ${
+                selectedGroupId === 'all'
+                  ? 'bg-[#2A0E32] text-[#DEBF83] border-gold'
+                  : 'bg-white dark:bg-white/5 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-white/10 hover:border-gold/50'
+              }`}
+            >
+              كل مجموعات المجال
+            </button>
+            {availableGroups.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => setSelectedGroupId(g.id)}
+                className={`px-3 py-1.5 rounded-lg text-[12px] font-bold border transition-colors cursor-pointer ${
+                  selectedGroupId === g.id
+                    ? 'bg-[#2A0E32] text-[#DEBF83] border-gold'
+                    : 'bg-white dark:bg-white/5 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-white/10 hover:border-gold/50'
+                }`}
+              >
+                {g.number} • {g.title} ({g.services.length})
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Result Count */}
+        <div className="text-[12.5px] font-bold text-gray-500 dark:text-gray-400">
+          النتائج المعروضة: <span className="text-[#2A0E32] dark:text-gold">{matchingServices.length}</span> خدمة
+        </div>
+
+        {/* Hierarchical Directory Listing */}
+        {groupedByFieldAndGroup.length > 0 ? (
+          <div className="space-y-8">
+            {groupedByFieldAndGroup.map((fieldBlock) => (
+              <section
+                key={fieldBlock.fieldId}
+                className="bg-white dark:bg-[#1a0b25] rounded-2xl border border-gold/20 p-4 sm:p-6 shadow-sm space-y-5"
+              >
+                <div className="flex items-center justify-between gap-3 flex-wrap border-b border-gold/25 pb-3">
+                  <a
+                    href={`#/business-field/${fieldBlock.fieldId}`}
+                    onClick={(e) => navigateTo(`#/business-field/${fieldBlock.fieldId}`, e)}
+                    className="flex items-center gap-2.5 group"
+                  >
+                    <span className="font-mono text-sm font-black text-gold">{fieldBlock.fieldNumber}</span>
+                    <h2 className="text-base sm:text-xl font-black text-brand dark:text-white group-hover:text-gold transition-colors m-0">
+                      {fieldBlock.fieldTitle}
+                    </h2>
+                  </a>
+                  <a
+                    href={`#/business-field/${fieldBlock.fieldId}`}
+                    onClick={(e) => navigateTo(`#/business-field/${fieldBlock.fieldId}`, e)}
+                    className="text-[12px] font-bold text-gold hover:underline inline-flex items-center gap-1"
+                  >
+                    <span>صفحة المجال</span>
+                    <ChevronLeft size={14} />
+                  </a>
+                </div>
+
+                <div className="space-y-5">
+                  {fieldBlock.groups.map((grp) => (
+                    <div key={grp.groupId} className="space-y-1">
+                      <h3 className="text-[14px] sm:text-[15px] font-extrabold text-brand dark:text-gold/90 m-0 pb-1.5 border-b border-gray-100 dark:border-white/10">
+                        <span className="font-mono text-gold ml-1.5">{grp.groupNumber}</span>
+                        {grp.groupTitle}
+                      </h3>
+
+                      <div>
+                        {grp.items.map((srv) => (
+                          <ServiceItemCard
+                            key={srv.id}
+                            id={srv.id}
+                            name={srv.name}
+                            description={srv.subtitle || srv.description}
+                            badge={srv.id === 'waiver-request' ? 'صفحة مستقلة متخصصة' : undefined}
+                            isUnavailable={srv.status === 'unavailable'}
+                            ctaText={
+                              srv.id === 'waiver-request'
+                                ? 'الانتقال لصفحة طلب الإعفاء'
+                                : 'التفاصيل وطلب الخدمة'
+                            }
+                            onSelect={() => {
+                              if (srv.id === 'waiver-request') {
+                                navigateTo('#/health-waiver');
+                              } else {
+                                navigateTo(`#/service-page/${srv.id}`);
+                              }
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        ) : (
+          <div className="py-12 text-center bg-white dark:bg-[#1a0b25] rounded-2xl border border-gold/20 space-y-2">
+            <p className="text-base font-bold text-brand dark:text-white m-0">
+              لم نجد خدمات مطابقة لخيارات البحث الحالية
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedFieldId('all');
+                setSelectedGroupId('all');
+              }}
+              className="text-sm font-bold text-gold hover:underline cursor-pointer"
+            >
+              إعادة تعيين الفلاتر
+            </button>
+          </div>
+        )}
+
+        <div className="mt-6 p-6 bg-brand rounded-[24px] text-center text-white relative overflow-hidden">
+          <div className="absolute top-0 left-0 w-full h-full bg-gold/5 pointer-events-none" />
+          <h4 className="text-[16px] font-extrabold text-gold mb-2">تواصل معنا الآن</h4>
+          <p className="text-[12px] opacity-80 mb-4 px-4">فريقنا متاح للإجابة على جميع استفساراتك وتوجيهك للخدمة المناسبة.</p>
+          <a href="#/contact" onClick={(e) => navigateTo('#/contact', e)}>
+            <Button className="w-full h-11 bg-white text-brand hover:bg-gold transition-colors">اتصل بنا</Button>
           </a>
-        ))}
-      </div>
-      
-      <div className="mt-8 p-6 bg-brand rounded-[24px] text-center text-white relative overflow-hidden">
-         <div className="absolute top-0 left-0 w-full h-full bg-gold/5 pointer-events-none" />
-         <h4 className="text-[16px] font-extrabold text-gold mb-2">تواصل معنا الآن</h4>
-         <p className="text-[12px] opacity-80 mb-4 px-4">فريقنا متاح للإجابة على جميع استفساراتك المالية.</p>
-         <a href="#/contact">
-           <Button className="w-full h-11 bg-white text-brand hover:bg-gold transition-colors">اتصل بنا</Button>
-         </a>
+        </div>
       </div>
     </PageLayout>
   );

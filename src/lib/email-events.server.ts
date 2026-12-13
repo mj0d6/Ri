@@ -1,27 +1,20 @@
 // Server-only: turns queued email_events rows into branded emails.
 // Data is always read from the database here; nothing comes from the browser.
 import { sendMail } from "./rifans-mail.server";
+import { BUSINESS_FIELDS_DATA } from "../data/businessFieldsData";
+import { resolveRequestDisplayInfo } from "./servicesTaxonomy";
 
 const SITE = "https://rifanss.com";
 const LOGO = `${SITE}/rifans-logo.png`;
 const C = { purple: "#2A0E32", gold: "#B99A55", white: "#FFFFFF", off: "#FBFAF8" };
 
-const REQUEST_TYPES: Record<string, string> = {
-  waive_request: "طلب إعفاء",
-  rescheduling_request: "طلب إعادة جدولة",
-  scheduling_request: "طلب إعادة جدولة",
-  statutory_ratio: "طلب إتاحة النسبة النظامية",
-  ratio_request: "طلب إتاحة النسبة النظامية",
-  service_request: "طلب خدمة",
-  financial_consultation: "استشارة مالية",
-  general: "طلب عام",
-};
 const STATUS_AR: Record<string, string> = {
   pending: "قيد الاستلام", under_review: "تحت الإجراء", processing: "قيد التنفيذ",
   awaiting_documents: "بانتظار مستندات", approved: "تمت الموافقة", rejected: "مرفوض",
   completed: "مكتمل", scheduled: "تم تحديد موعد", cancelled: "ملغى",
 };
-const typeAr = (t?: string | null) => (t && REQUEST_TYPES[t]) || (t ? t.replace(/_/g, " ") : "طلب");
+const typeAr = (t?: string | null, req?: { details?: string | null; data?: Record<string, any> | null } | null) =>
+  resolveRequestDisplayInfo({ type: t, details: req?.details, data: req?.data }, BUSINESS_FIELDS_DATA).serviceName;
 
 const esc = (v: unknown) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -76,7 +69,7 @@ export async function buildEmail(admin: any, ev: { event: string; entity_id: str
   const user = async (id: string) =>
     (await admin.from("app_users").select("id, full_name, email, phone, file_number, created_at").eq("id", id).maybeSingle()).data;
   const request = async (id: string) =>
-    (await admin.from("requests").select("id, user_id, type, status, created_at").eq("id", id).maybeSingle()).data;
+    (await admin.from("requests").select("id, user_id, type, status, details, data, created_at").eq("id", id).maybeSingle()).data;
   const lastComment = async (id: string, status: string) => {
     const { data } = await admin.from("request_history").select("comment").eq("request_id", id).eq("status", status)
       .order("created_at", { ascending: false }).limit(1);
@@ -99,7 +92,7 @@ export async function buildEmail(admin: any, ev: { event: string; entity_id: str
     }
     case "request_created": {
       const r = await request(baseId); if (!r) return { skip: "not_found" };
-      const u = await user(r.user_id); const t = typeAr(r.type);
+      const u = await user(r.user_id); const t = typeAr(r.type, r);
       if (forAdmin) return { to: adminEmail, subject: `طلب جديد | ${t} | ${r.id}`, html: renderRifansEmail({
         title: "طلب جديد", intro: "تم تقديم طلب جديد من أحد العملاء.",
         rows: [["اسم العميل", u?.full_name], ["رقم العميل", u?.file_number || u?.id], ["نوع الطلب", t], ["رقم الطلب", r.id], ["تاريخ ووقت التقديم", fmtDate(r.created_at)]],
@@ -132,7 +125,7 @@ export async function buildEmail(admin: any, ev: { event: string; entity_id: str
         cta: { label: "عرض الطلب", url: portal("#/admin") } }) };
       return { to: toFor(u), subject: `عقد جديد بانتظار توقيعك | ${c.id}`, html: renderRifansEmail({
         title: "عقد جديد بانتظار توقيعك", intro: `تم إصدار عقد مرتبط بطلبك رقم ${c.submission_id}، وهو متاح الآن للمراجعة والتوقيع الإلكتروني من خلال بوابة العميل.`,
-        rows: [["رقم العقد", c.id], ["رقم الطلب", c.submission_id], ["اسم العميل", u?.full_name], ["نوع الطلب", typeAr(r?.type || c.type)], ["تاريخ الإصدار", fmtDate(c.created_at)], ["حالة العقد", c.signed_at ? "تم التوقيع" : "بانتظار التوقيع"]],
+        rows: [["رقم العقد", c.id], ["رقم الطلب", c.submission_id], ["اسم العميل", u?.full_name], ["نوع الطلب", typeAr(r?.type || c.type, r)], ["تاريخ الإصدار", fmtDate(c.created_at)], ["حالة العقد", c.signed_at ? "تم التوقيع" : "بانتظار التوقيع"]],
         cta: { label: "مراجعة وتوقيع العقد", url: portal(`#/contract/${c.submission_id}`) } }) };
     }
     case "promissory_issued": case "promissory_signed": {
@@ -158,14 +151,14 @@ export async function buildEmail(admin: any, ev: { event: string; entity_id: str
         cta: { label: "عرض الفاتورة", url: portal(`#/invoice/${i.submission_id}`) } }) };
       return { to: toFor(u), subject: `تم إصدار فاتورة جديدة | ${i.id}`, html: renderRifansEmail({
         title: "تم إصدار فاتورة جديدة", intro: "تم إصدار فاتورة جديدة مرتبطة بطلبك، ويمكنك مراجعتها من خلال بوابة العميل.",
-        rows: [["رقم الفاتورة", i.id], ["رقم الطلب", i.submission_id], ["نوع الخدمة", typeAr(r?.type || i.type)], ["القيمة المستحقة", fmtAmount(i.amount)], ["تاريخ الإصدار", fmtDate(i.created_at)], ["حالة الفاتورة", i.paid_at || i.status === "paid" ? "مدفوعة" : "غير مدفوعة"]],
+        rows: [["رقم الفاتورة", i.id], ["رقم الطلب", i.submission_id], ["نوع الخدمة", typeAr(r?.type || i.type, r)], ["القيمة المستحقة", fmtAmount(i.amount)], ["تاريخ الإصدار", fmtDate(i.created_at)], ["حالة الفاتورة", i.paid_at || i.status === "paid" ? "مدفوعة" : "غير مدفوعة"]],
         cta: { label: "عرض الفاتورة", url: portal(`#/invoice/${i.submission_id}`) } }) };
     }
     default: {
       if (!ev.event.startsWith("request_status_")) return { skip: "unknown_event" };
       const status = ev.event.slice("request_status_".length);
       const r = await request(baseId); if (!r) return { skip: "not_found" };
-      const u = await user(r.user_id); const t = typeAr(r.type);
+      const u = await user(r.user_id); const t = typeAr(r.type, r);
       const view = { label: "عرض الطلب", url: portal(`#/dashboard?tab=requests&reqId=${encodeURIComponent(r.id)}`) };
       const common: [string, unknown][] = [["رقم الطلب", r.id], ["نوع الطلب", t], ["تاريخ التحديث", fmtDate()]];
       const map: Record<string, { s: string; title: string; intro: string; cta?: any; noteStatus?: boolean }> = {

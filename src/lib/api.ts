@@ -3,6 +3,8 @@ import { invokeFunction } from "@/lib/functions";
 import { isSupabaseClientConfigured, supabase } from '@/integrations/supabase/client';
 import { notifyCustomer, notifyAdmins, getAdminInbox } from '@/lib/notifications';
 import { resolveContractKind, feeRateFor, calcFee } from '@/lib/contractTemplate';
+import { BUSINESS_FIELDS_DATA } from '@/data/businessFieldsData';
+import { normalizeSubmitRequestPayload, resolveRequestDisplayInfo } from '@/lib/servicesTaxonomy';
 
 // Helper to get current user ID from localStorage
 const getCurrentUserId = (): string | null => {
@@ -42,18 +44,20 @@ export const submitRequest = async (requestData: any) => {
   const userId = getCurrentUserId();
   if (!userId) throw new Error('غير مسجل الدخول');
 
+  const normalized = normalizeSubmitRequestPayload(requestData, BUSINESS_FIELDS_DATA);
+
   const newRequest = {
     id: Date.now().toString(),
     user_id: userId,
-    type: requestData.type || 'general',
-    details: requestData.details || '',
-    data: requestData.data || {},
-    files: requestData.files || [],
+    type: normalized.type,
+    details: normalized.details,
+    data: normalized.data,
+    files: normalized.files,
     status: 'pending',
     created_at: new Date().toISOString(),
   };
 
-  let resultData = newRequest;
+  let resultData: Omit<typeof newRequest, 'details' | 'data' | 'files'> & { details: string | null; data: any; files: any } = newRequest;
   try {
     const { data, error } = await supabase.from('requests').insert(newRequest).select().single();
     if (!error && data) {
@@ -66,9 +70,9 @@ export const submitRequest = async (requestData: any) => {
   }
 
   // Auto-sync customer profile data (region, city, age, job_status, bank, etc.) to app_users
-  if (requestData.data && userId) {
+  if (normalized.data && userId) {
     try {
-      const d = requestData.data;
+      const d = normalized.data;
       const userUpdate: any = {};
       if (d.region) userUpdate.region = d.region;
       if (d.city) userUpdate.city = d.city;
@@ -89,10 +93,12 @@ export const submitRequest = async (requestData: any) => {
     }
   }
 
+  const displayInfo = resolveRequestDisplayInfo(newRequest, BUSINESS_FIELDS_DATA);
+
   await notifyCustomer({
     userId, event: 'request_submitted', type: 'new_request',
     title: 'تم استلام طلبك',
-    message: `تم استلام طلبك بنجاح وهو قيد المراجعة الآن. نوع الطلب: ${newRequest.type}`,
+    message: `تم استلام طلبك بنجاح وهو قيد المراجعة الآن. نوع الطلب: ${displayInfo.serviceName}`,
     targetType: 'request', targetId: newRequest.id, submissionId: newRequest.id,
   });
   await notifyAdmins('request_submitted', newRequest.id);
@@ -104,13 +110,15 @@ export const saveDraftRequest = async (requestData: any) => {
   const userId = getCurrentUserId();
   if (!userId) throw new Error('غير مسجل الدخول');
 
+  const normalized = normalizeSubmitRequestPayload(requestData, BUSINESS_FIELDS_DATA);
+
   // Check if draft already exists for this user and type
   const { data: existing } = await supabase
     .from('requests')
     .select('id')
     .eq('user_id', userId)
     .eq('status', 'draft')
-    .eq('type', requestData.type || 'general')
+    .eq('type', normalized.type)
     .maybeSingle();
 
   if (existing) {
@@ -118,9 +126,9 @@ export const saveDraftRequest = async (requestData: any) => {
     const { data, error } = await supabase
       .from('requests')
       .update({
-        details: requestData.details || '',
-        data: requestData.data || {},
-        files: requestData.files || [],
+        details: normalized.details,
+        data: normalized.data,
+        files: normalized.files,
       })
       .eq('id', existing.id)
       .select()
@@ -133,10 +141,10 @@ export const saveDraftRequest = async (requestData: any) => {
   const newDraft = {
     id: `DRAFT-${Date.now()}`,
     user_id: userId,
-    type: requestData.type || 'general',
-    details: requestData.details || '',
-    data: requestData.data || {},
-    files: requestData.files || [],
+    type: normalized.type,
+    details: normalized.details,
+    data: normalized.data,
+    files: normalized.files,
     status: 'draft',
   };
 

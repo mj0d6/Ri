@@ -1,4 +1,4 @@
-import { BUSINESS_FIELDS_DATA, getSubServiceById } from '@/data/businessFieldsData';
+import { BUSINESS_FIELDS_DATA, getSubServiceById, resolveBusinessFieldById } from '@/data/businessFieldsData';
 import { getSection, getProduct } from '@/data/sectionsCatalog';
 import { getServiceImageName } from '@/data/serviceImages';
 import { SITE_URL } from './routes';
@@ -6,7 +6,7 @@ import { SITE_URL } from './routes';
 export interface PageMeta { title: string; description: string; image: string; private?: boolean }
 
 const BRAND = 'ريفانس المالية';
-const DEFAULT_DESC = 'ريفانس المالية ، شركة سعودية ذات مسؤولية محدودة مرخصة من قِبل البنك المركزي السعودي وخاضعة لإشراف ورقابة هيئة السوق المالية';
+const DEFAULT_DESC = 'ريفانس المالية — منظومة متكاملة من الخدمات المصرفية والمالية، والعقارية، والقانونية والعدلية، والحكومية والإلكترونية، والمهنية والوظيفية الموجهة للأفراد.';
 const DEFAULT_IMG = `${SITE_URL}/og-share.jpg`;
 const WAIVER_IMG = `${SITE_URL}/og-waiver.jpg`;
 const og = (id: string) => `${SITE_URL}/og/${getServiceImageName(id)}.jpg`;
@@ -15,11 +15,11 @@ const short = (t: string) => (t.length > 180 ? t.slice(0, 177) + '…' : t);
 const STATIC: Record<string, [string, string?]> = {
   about: ['من نحن'], goal: ['هدفنا'], vision: ['رؤيتنا'], message: ['رسالتنا'], mission: ['مهمتنا'],
   contact: ['اتصل بنا', 'تواصل مع فريق ريفانس المالية.'], complaints: ['الشكاوى والمقترحات'],
-  services: ['خدماتنا', 'تعرّف على جميع خدمات ريفانس المالية المالية والمصرفية والعقارية والقانونية والإلكترونية.'],
+  services: ['دليل الخدمات', 'استعرض جميع الخدمات الـ 31 لريفانس المالية المصنفة ضمن خمسة مجالات أعمال رئيسية و18 مجموعة خدمات.'],
   terms: ['الشروط والأحكام'], privacy: ['سياسة الخصوصية'], cookies: ['سياسة ملفات الارتباط'],
   'acceptable-use': ['سياسة الاستخدام المقبول'], disclaimer: ['إخلاء المسؤولية'],
   'data-protection': ['سياسة حماية البيانات'], 'user-rights': ['حقوق المستفيدين'],
-  'intellectual-property': ['الملكية الفكرية'], 'electronic-services': ['الخدمات الإلكترونية'],
+  'intellectual-property': ['الملكية الفكرية'], 'electronic-services': ['الخدمات الحكومية والإلكترونية'],
   'client-card': ['بطاقة العميل'], 'business-fields': ['مجالات أعمالنا'],
 };
 const PRIVATE = ['dashboard', 'admin', 'contract', 'invoice', 'promissory', 'domain-check'];
@@ -38,7 +38,8 @@ export function getPageMeta(splat: string): PageMeta {
     if (f) return mk(c === 'apply' ? `طلب ${f.subService.name}` : f.subService.name, f.subService.description, f.subService.id === 'waiver-request' ? WAIVER_IMG : og(b));
   }
   if (a === 'fields' && b) {
-    const field = BUSINESS_FIELDS_DATA.find((x) => x.id === b);
+    const resolved = resolveBusinessFieldById(b);
+    const field = resolved?.field || BUSINESS_FIELDS_DATA[0];
     if (field) return mk(field.title, field.intro || DEFAULT_DESC, og(field.subServices?.[0]?.id || ''));
   }
   if ((a === 'section' || a === 'category') && b) {
