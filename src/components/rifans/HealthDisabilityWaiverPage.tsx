@@ -188,7 +188,7 @@ export const HealthDisabilityWaiverPage: React.FC<{ landing?: boolean; onApply?:
         </div>
       </main>
 
-      <Footer />
+      {!landing && <Footer />}
     </div>
   );
 };
