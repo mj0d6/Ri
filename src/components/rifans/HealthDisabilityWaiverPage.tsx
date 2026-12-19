@@ -1,6 +1,7 @@
 import React from 'react';
 import { Home, Wallet, Car, Award, FileSearch, FileSignature, Stethoscope, ShieldCheck, HeartHandshake, ArrowLeft } from 'lucide-react';
 import Header from './Header';
+import Logo from './Logo';
 import Footer from './Footer';
 import landingHero from '@/assets/images/rifans-waiver-hero-2026.jpg';
 export const HealthDisabilityWaiverPage: React.FC<{ landing?: boolean; onApply?: () => void }> = ({ landing, onApply }) => {
@@ -24,7 +25,7 @@ export const HealthDisabilityWaiverPage: React.FC<{ landing?: boolean; onApply?:
  const heading=(t:string)=><h2 className="border-r-4 border-[#a58b50] pr-3 text-lg font-bold text-[#32153f] mb-4">{t}</h2>;
  const cta=(t:string)=><button type="button" onClick={handleApplyClick} className="w-full flex items-center justify-center gap-3 rounded-xl bg-[#32153f] text-white border border-[#b7a16c] py-3 font-bold">{t}<ArrowLeft size={19} className="text-[#c4ad74]"/></button>;
  return <div dir="rtl" lang="ar" className="min-h-screen bg-[#f9f7f2] text-[#32153f] text-right font-['Tajawal']">
- {!landing && <Header/>}
+ {landing ? <header className="w-full bg-white flex items-center justify-center py-3 sm:py-5"><Logo className="h-12 sm:h-16 md:h-20" /></header> : <Header/>}
  <main className="max-w-3xl mx-auto" style={{direction:'rtl',textAlign:'right'}}>
  <img src={landingHero} alt="تقديم طلب إعفاء من المنتجات التمويلية - ريفانس المالية" className="block w-full h-auto"/>
  <div className="px-4 py-5 space-y-6 text-sm leading-7">
