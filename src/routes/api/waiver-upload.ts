@@ -40,7 +40,7 @@ export const Route = createFileRoute("/api/waiver-upload")({
           return Response.json(result);
         } catch (error) {
           console.error("[waiver-upload]", error instanceof Error ? error.message : "upload error");
-          return Response.json({ error: "تعذر رفع المرفق. حاول مرة أخرى." }, { status: 400 });
+          return Response.json({ error: "تعذر رفع المرفق. تحقق من الاتصال وحجم الملف ثم حاول مجددًا." }, { status: 400 });
         }
       },
     },
