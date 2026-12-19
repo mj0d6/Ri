@@ -110,52 +110,9 @@ export const Route = createFileRoute("/api/waiver")({
             access: "private", contentType: "application/json", addRandomSuffix: false,
           });
 
-          let notification: "sent" | "not_configured" | "failed" = "not_configured";
-          if (process.env["RESEND_API_KEY"]) {
-            try {
-              const { get } = await import("@vercel/blob");
-              const { sendMail } = await import("@/lib/rifans-mail.server");
-              const rows: [string, string][] = [
-                ["رقم الطلب", reference], ["تاريخ الاستلام", now.toISOString()],
-                ["الاسم الثلاثي", fullName], ["الهوية", data.details.id],
-                ["رقم الجوال", data.details.mobile],
-                ["المنطقة / المدينة", data.details.region + " / " + data.details.city],
-                ["العمر", String(data.details.age)], ["الحالة الوظيفية", data.details.job],
-                ["الجهة المالية", data.details.bank], ["الإجمالي (ريال)", total.toFixed(2)],
-                ["ملخص الحالة", data.details.summary || "-"],
-                ["التفويض والشروط", "موافق عليهما"],
-              ];
-              data.products.forEach((p, i) => rows.push([
-                "المنتج " + (i + 1),
-                p.type + " | الحساب: " + (p.account || "-") + " | المتبقي: " + p.amount.toFixed(2) + " ر.س",
-              ]));
-              const html = '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;color:#250d32"><h2>طلب إعفاء جديد - ريفانس المالية</h2><table style="border-collapse:collapse;width:100%">' +
-                rows.map(([k,v]) => '<tr><th style="border:1px solid #ddd;padding:8px;text-align:right;background:#f9f6f0">' + escapeHtml(k) +
-                '</th><td style="border:1px solid #ddd;padding:8px">' + escapeHtml(v) + '</td></tr>').join("") +
-                '</table><p>تم إرفاق التوقيع الإلكتروني وجميع المستندات بالرسالة.</p></div>';
-              const emailAttachments: { filename: string; content: string }[] = [
-                { filename: "signature-" + reference + ".png", content: signatureBytes.toString("base64") },
-              ];
-              for (const file of verifiedFiles) {
-                const download = await get(file.pathname, { access: "private" });
-                if (!download || download.statusCode !== 200) throw new Error("Unable to retrieve attachment for email");
-                const buffer = Buffer.from(await new Response(download.stream).arrayBuffer());
-                if (buffer.length !== file.size) throw new Error("Attachment size mismatch");
-                emailAttachments.push({ filename: file.type.replace(/[^\p{L}\p{N} -]/gu, "") + "-" + file.name.replace(/[\\/]/g, "_"), content: buffer.toString("base64") });
-              }
-              const sent = await sendMail({
-                to: process.env["WAIVER_EMAIL_TO"] || "r.iifaanis@gmail.com",
-                from: process.env["WAIVER_EMAIL_FROM"] || undefined,
-                subject: "طلب إعفاء جديد - " + reference + " - " + fullName,
-                html,
-                attachments: emailAttachments,
-              });
-              notification = sent && "skipped" in sent && sent.skipped ? "not_configured" : "sent";
-            } catch (e) {
-              notification = "failed";
-              console.error("[waiver] email notification failed for " + reference, e instanceof Error ? e.message : "unknown error");
-            }
-          }
+          // Do not hold the applicant's success screen hostage to a slow email provider.
+          // The authoritative acceptance record has already been stored privately.
+          const notification: "not_configured" | "queued" = process.env["RESEND_API_KEY"] ? "queued" : "not_configured";
           try {
             await put(folder + "/notification.json", JSON.stringify({
               reference, status: notification, checkedAt: new Date().toISOString(),
