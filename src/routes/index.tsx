@@ -50,10 +50,13 @@ try {
     if (!["pdf", "png", "jpg", "jpeg", "webp"].includes(ext)) throw Error("نوع المرفق غير مدعوم.");
     const safe = (file.name.slice(0, -ext.length - 1).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60) || "document");
     const path = "waiver-inbox/" + crypto.randomUUID() + "/" + safe + "." + ext;
-    const uploaded = await Promise.race([
-      upload(path, file, { access: "private", handleUploadUrl: "/api/waiver-upload" }),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("انتهت مهلة رفع المستند؛ يرجى إعادة المحاولة.")), 90000)),
-    ]);
+    let uploaded: { pathname: string };
+    try {
+      uploaded = await Promise.race([
+        upload(path, file, { access: "private", handleUploadUrl: "/api/waiver-upload" }),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("انتهت مهلة رفع المستند؛ يرجى المحاولة مجددًا.")), 45000)),
+      ]);
+    } finally { /* The upload timeout rejects stalled requests. */ }
     uploads.push({ type: item.type, name: file.name, pathname: uploaded.pathname });
   }
   const payload = {
@@ -64,7 +67,7 @@ try {
     attachments: uploads,
   };
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60000);
+  const timeout = setTimeout(() => controller.abort(), 25000);
   let r: Response;
   try {
     r = await fetch("/api/waiver", {
@@ -79,7 +82,7 @@ try {
   setSuccess(obj.reference);
   window.scrollTo({top: 0, behavior: "smooth"});
 } catch(err) {
-  setError(err instanceof Error ? err.message : "تعذر إرسال الطلب. حاول مرة أخرى.");
+  setError(err instanceof Error && err.name === "AbortError" ? "انتهت مهلة الاتصال بالخادم. قد يكون الطلب وصل بالفعل؛ يرجى التحقق قبل إعادة الإرسال." : err instanceof Error ? err.message : "تعذر إرسال الطلب. حاول مرة أخرى.");
 } finally { setBusy(false); }}
 return <div dir="rtl" className="min-h-screen bg-[#fcfafb] font-['Tajawal',sans-serif] text-[#250b33]"><header className="sticky top-0 z-20 flex h-[56px] items-center justify-center border-b border-[#eae3d6] bg-white/95 px-4 backdrop-blur"><b className="text-base sm:text-lg">نموذج طلب الإعفاء</b><button type="button" aria-label="رجوع" onClick={onBack} className="absolute right-5"><ArrowRight size={22}/></button></header><main className="mx-auto max-w-4xl px-[7px] pb-16 pt-2 sm:px-6"><section id="waiver-form" className="scroll-mt-16 rounded-xl border border-[#e2d3b0] bg-white p-[10px] shadow-sm sm:p-7"><div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-[14px] font-black sm:text-xl">بيانات الطلب الأساسية</h1><span className="rounded-full border border-[#e4d9b8] bg-[#fffcf4] px-2.5 py-1 font-mono text-[10px] font-bold text-[#b7a06a]" dir="ltr">{ref}</span></div><p className="mt-2 text-[11px] text-[#a49d91]">يرجى تعبئة جميع البيانات المطلوبة بدقة لضمان سرعة معالجة الطلب.</p><hr className="my-4 border-[#f0eef0]"/>
 {success?<div className="py-16 text-center"><CheckCircle2 className="mx-auto mb-4 text-green-700" size={54}/><h2 className="text-2xl font-bold">تم استلام طلبك</h2><p className="mt-3">الرقم المرجعي: {success}</p></div>:<form className="space-y-[10px]" onSubmit={send}>
