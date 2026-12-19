@@ -17,7 +17,7 @@ import {
 import Header from './Header';
 import Footer from './Footer';
 import Logo from './Logo';
-import landingHero from '@/assets/images/health_waiver_banner_1789958305928.jpg';
+import landingHero from '@/assets/images/rifans-waiver-hero-2026.jpg';
 import { navigateTo } from '../../utils/scrollManager';
 
 export const HealthDisabilityWaiverPage: React.FC<{ landing?: boolean; onApply?: () => void }> = ({ landing, onApply }) => {
