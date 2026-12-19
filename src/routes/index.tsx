@@ -22,7 +22,7 @@ return <div><div className="mb-2 flex items-center justify-between"><b>التو�
 }
 function Waiver({onBack}:{onBack:()=>void}){
 const [data,setData]=useState<Data>(empty),[products,setProducts]=useState<Product[]>([{key:1,type:"",account:"",amount:""}]),[files,setFiles]=useState<Attachment[]>([{key:1,type:"",file:null}]),[accepted,setAccepted]=useState([false,false]),[signature,setSignature]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState("");
-const [ref]=useState(()=>{const d=new Date();return "RF-"+String(d.getDate()).padStart(2,"0")+String(d.getMonth()+1).padStart(2,"0")+String(d.getFullYear()).slice(-2)+"-"+String(Math.floor(100+Math.random()*900));});
+const [ref] = useState("يصدر عند إرسال الطلب");
 const set=(k:keyof Data,v:string)=>setData(o=>({...o,[k]:v,...(k==="region"?{city:""}:{})}));
 const sum=products.reduce((t,p)=>t+(Number(p.amount)||0),0);
 const text=(k:keyof Data,placeholder:string,required=true)=> <input className={field} value={data[k]} onChange={e=>set(k,e.target.value)} required={required} placeholder={placeholder}/>;
@@ -37,7 +37,50 @@ if(!signature){setError("يرجى إضافة التوقيع الإلكتروني
 if(files.some(f=>f.file&&!f.type)){setError("يرجى اختيار نوع كل مرفق.");return;}
 if(files.some(f=>f.file&&(f.file.size>8*1024*1024||!(/\.(pdf|png|jpe?g|webp)$/i.test(f.file.name))))){setError("الملفات المقبولة PDF أو صور بحجم لا يتجاوز 8 ميجابايت لكل ملف.");return;}
 setBusy(true);
-try{const payload=new FormData();payload.append("data",JSON.stringify({details:data,products:products.map(({type,account,amount})=>({type,account,amount:Number(amount)})),total:sum,consents:accepted,signature}));files.forEach(f=>{if(f.file)payload.append("files",f.file,f.type+"__"+f.file.name);});const r=await fetch("/api/waiver",{method:"POST",body:payload});const obj=await r.json().catch(()=>({}));if(!r.ok||!obj.reference)throw Error(obj.error||"تعذر استقبال الطلب حاليًا. لا توجد بيانات تم تأكيد حفظها.");setSuccess(obj.reference);}catch(err){setError(err instanceof Error?err.message:"تعذر إرسال الطلب.");}finally{setBusy(false);}}
+try {
+  const chosen = files.filter(f => f.file);
+  if (chosen.length > 6) throw Error("الحد الأقصى ستة مرفقات.");
+  const size = chosen.reduce((total, f) => total + (f.file?.size || 0), 0);
+  if (size > 20 * 1024 * 1024) throw Error("مجموع المرفقات لا يتجاوز 20 ميجابايت.");
+  const { upload } = await import("@vercel/blob/client");
+  const uploads: Array<{ type: string; name: string; pathname: string }> = [];
+  for (const item of chosen) {
+    const file = item.file!;
+    const ext = file.name.split(".").pop()?.toLowerCase() || "";
+    if (!["pdf", "png", "jpg", "jpeg", "webp"].includes(ext)) throw Error("نوع المرفق غير مدعوم.");
+    const safe = (file.name.slice(0, -ext.length - 1).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60) || "document");
+    const path = "waiver-inbox/" + crypto.randomUUID() + "/" + safe + "." + ext;
+    const uploaded = await Promise.race([
+      upload(path, file, { access: "private", handleUploadUrl: "/api/waiver-upload" }),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("انتهت مهلة رفع المستند؛ يرجى إعادة المحاولة.")), 90000)),
+    ]);
+    uploads.push({ type: item.type, name: file.name, pathname: uploaded.pathname });
+  }
+  const payload = {
+    details: data,
+    products: products.map(({type,account,amount}) => ({type,account,amount:Number(amount)})),
+    consents: accepted,
+    signature,
+    attachments: uploads,
+  };
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 60000);
+  let r: Response;
+  try {
+    r = await fetch("/api/waiver", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+  } finally { clearTimeout(timeout); }
+  const obj = await r.json().catch(() => ({}));
+  if (!r.ok || !obj.reference) throw Error(obj.error || "تعذر حفظ الطلب حاليًا.");
+  setSuccess(obj.reference);
+  window.scrollTo({top: 0, behavior: "smooth"});
+} catch(err) {
+  setError(err instanceof Error ? err.message : "تعذر إرسال الطلب. حاول مرة أخرى.");
+} finally { setBusy(false); }}
 return <div dir="rtl" className="min-h-screen bg-[#fcfafb] font-['Tajawal',sans-serif] text-[#250b33]"><header className="sticky top-0 z-20 flex h-[56px] items-center justify-center border-b border-[#eae3d6] bg-white/95 px-4 backdrop-blur"><b className="text-base sm:text-lg">نموذج طلب الإعفاء</b><button type="button" aria-label="رجوع" onClick={onBack} className="absolute right-5"><ArrowRight size={22}/></button></header><main className="mx-auto max-w-4xl px-[7px] pb-16 pt-2 sm:px-6"><section id="waiver-form" className="scroll-mt-16 rounded-xl border border-[#e2d3b0] bg-white p-[10px] shadow-sm sm:p-7"><div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-[14px] font-black sm:text-xl">بيانات الطلب الأساسية</h1><span className="rounded-full border border-[#e4d9b8] bg-[#fffcf4] px-2.5 py-1 font-mono text-[10px] font-bold text-[#b7a06a]" dir="ltr">{ref}</span></div><p className="mt-2 text-[11px] text-[#a49d91]">يرجى تعبئة جميع البيانات المطلوبة بدقة لضمان سرعة معالجة الطلب.</p><hr className="my-4 border-[#f0eef0]"/>
 {success?<div className="py-16 text-center"><CheckCircle2 className="mx-auto mb-4 text-green-700" size={54}/><h2 className="text-2xl font-bold">تم استلام طلبك</h2><p className="mt-3">الرقم المرجعي: {success}</p></div>:<form className="space-y-[10px]" onSubmit={send}>
 {labelled("الاسم الثلاثي",<div className="grid grid-cols-3 gap-2">{text("first","الأول")}{text("middle","الأوسط")}{text("last","العائلة")}</div>)}
